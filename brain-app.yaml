@@ -1,0 +1,56 @@
+# hbar.health — Praxis-Wissen — brain-app manifest
+#
+# "Frag die Praxis": a Q&A surface over the practice's OWN documents — QM-Handbuch,
+# Hygieneplan, Notfallabläufe, interne Regelungen. The MFA or a Vertretungsarzt
+# asks "Wie melden wir einen Nadelstich?" / "Wo steht die Urlaubsregelung?" and
+# gets an answer WITH the source. Independently the top pick of three separate
+# brainstorms — because it's the one app you personalize with the clinic's real
+# documents on day one: zero patient data, no consent, no device question. It
+# demonstrates the BRAIN (not just a tool), the MFA team uses it daily (adoption),
+# and it doubles as Praxisbegehung/QM-audit prep. The trojan horse for the
+# "we can build" close: "give me your QM-Ordner and your brain answers by Friday."
+#
+# Pure RAG over the practice-knowledge corpus via the llm.complete bridge (which
+# retrieves over the brain's read-mode layers and returns sources). No patient
+# data. Answers are drafts to verify against the authoritative document.
+#
+# Schema: registry/schema/brain/app.schema.json (in hbar.world)
+# Created: 2026-07-06
+
+dialect: brain-app/v1
+id: hbar-health-praxiswissen
+name: Praxis-Wissen
+version: 0.1.0
+description: Fragen zu den eigenen Praxis-Dokumenten — QM-Handbuch, Hygieneplan, Abläufe, interne Regelungen — mit Quellenangabe. Kein Patientendatenbezug. Antworten sind Hinweise; maßgeblich ist das hinterlegte Dokument.
+license: AGPL-3.0
+
+author:
+  name: hbar
+  url: https://hbar.systems
+  contact: hello@hbar.systems
+
+repo: https://github.com/hbar-systems/hbar-health-praxiswissen
+
+tab:
+  label: Praxis-Wissen
+  route: /praxiswissen
+  order: 36
+
+entries:
+  ui_bundle: dist/
+
+# Retrieval-augmented answering over the practice-knowledge corpus. semantic =
+# where the QM/SOP documents live; the llm.complete bridge RAG-retrieves and
+# returns sources. No memory.write — the app answers, it does not persist.
+permissions:
+  - llm.invoke
+
+requires_layers:
+  - layer: semantic
+    mode: read
+
+requires_endpoints:
+  - POST /chat/rag
+
+engines:
+  brainfoundry-nous: ">=0.8.4"
