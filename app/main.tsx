@@ -11,6 +11,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { type Theme, getStoredTheme, storeTheme, colors } from "./theme";
+import { type Lang, getStoredLang, storeLang, t, type Strings } from "./i18n";
 import { llmComplete, inBrain } from "./brainBridge";
 import "./styles.css";
 
@@ -22,35 +23,35 @@ const SYSTEM_PROMPT =
   "Dokumenten nicht enthalten ist, sage das ausdrücklich und rate nicht. Nenne, " +
   "wenn möglich, das zugrunde liegende Dokument. Kein Patientendatenbezug.";
 
-const EXAMPLES = [
-  "Wie melden wir eine Nadelstichverletzung?",
-  "Wo steht die Urlaubsregelung?",
-  "Wie läuft ein Rezeptwunsch bei uns ab?",
-  "Was ist bei der Sterilisation laut Hygieneplan zu beachten?",
-  "Wer ist Ersthelfer und wo hängt der Notfallplan?",
-];
-
-function errorMessage(code: string): string {
+function errorMessage(code: string, s: Strings): string {
   switch (code) {
     case "not_in_brain":
-      return "Praxis-Wissen beantwortet Fragen nur innerhalb des Praxis-Brains.";
+      return s.errNotInBrain;
     case "permission_denied":
-      return "Der Zugriff auf die Wissensbasis ist noch nicht freigegeben (Berechtigung im Brain bestätigen).";
+      return s.errPermissionDenied;
     case "llm_complete_timeout":
-      return "Zeitüberschreitung — das Modell hat nicht rechtzeitig geantwortet. Bitte erneut versuchen.";
+      return s.errTimeout;
     default:
-      return "Antwort konnte nicht erzeugt werden (Modell nicht verfügbar). Bitte später erneut versuchen.";
+      return s.errDefault;
   }
 }
 
 function App() {
+  const [lang, setLang] = useState<Lang>(getStoredLang);
   const [theme, setTheme] = useState<Theme>(getStoredTheme);
+  const s = t(lang);
   const c = colors(theme);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState<{ text: string; sources: string[] } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  const toggleLang = () => {
+    const next: Lang = lang === "de" ? "en" : "de";
+    setLang(next);
+    storeLang(next);
+  };
 
   const toggleTheme = () => {
     const next: Theme = theme === "light" ? "dark" : "light";
@@ -76,7 +77,7 @@ function App() {
       ]);
       setAnswer({ text: res.text, sources: res.sources });
     } catch (e) {
-      setError(errorMessage(String((e as Error).message || e)));
+      setError(errorMessage(String((e as Error).message || e), s));
     } finally {
       setLoading(false);
     }
@@ -108,26 +109,30 @@ function App() {
       <div style={{ maxWidth: 720, margin: "0 auto", paddingTop: "1rem", paddingBottom: "3rem" }}>
         <nav style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0.7rem 0", borderBottom: `1px solid ${c.navBorder}`, marginBottom: "1.25rem" }}>
           <span style={{ fontSize: "0.9rem", fontWeight: 700, color: c.brand, letterSpacing: "0.04em" }}>hbar.health · Praxis-Wissen</span>
-          <button type="button" onClick={toggleTheme} style={{ padding: "0.2rem 0.55rem", fontSize: "0.75rem", fontWeight: 600, border: `1px solid ${c.border}`, borderRadius: 4, background: "transparent", color: c.muted, cursor: "pointer" }}>
-            {theme === "light" ? "☀ → ☾" : "☾ → ☀"}
-          </button>
+          <div style={{ display: "flex", gap: "0.4rem", alignItems: "center" }}>
+            <button type="button" onClick={toggleLang} style={{ padding: "0.2rem 0.55rem", fontSize: "0.75rem", fontWeight: 600, border: `1px solid ${c.border}`, borderRadius: 4, background: "transparent", color: c.muted, cursor: "pointer" }}>
+              {lang === "de" ? "DE → EN" : "EN → DE"}
+            </button>
+            <button type="button" onClick={toggleTheme} style={{ padding: "0.2rem 0.55rem", fontSize: "0.75rem", fontWeight: 600, border: `1px solid ${c.border}`, borderRadius: 4, background: "transparent", color: c.muted, cursor: "pointer" }}>
+              {theme === "light" ? "☀ → ☾" : "☾ → ☀"}
+            </button>
+          </div>
         </nav>
 
         <p style={{ color: c.muted, fontSize: "0.9rem", lineHeight: 1.55, margin: "0 0 1.25rem 0" }}>
-          Fragen Sie Ihre eigenen Praxis-Dokumente — QM-Handbuch, Hygieneplan, Abläufe, interne Regelungen.
-          Die Antwort kommt mit Quellenangabe. Kein Patientendatenbezug.
+          {s.subtitle}
         </p>
 
-        {/* Example chips */}
+        {/* Example chips — label is translated; the query sent to the brain stays German */}
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem", marginBottom: "0.9rem" }}>
-          {EXAMPLES.map((ex) => (
+          {s.examples.map((ex) => (
             <button
-              key={ex}
+              key={ex.query}
               type="button"
-              onClick={() => ask(ex)}
+              onClick={() => ask(ex.query)}
               style={{ padding: "0.3rem 0.6rem", fontSize: "0.78rem", border: `1px solid ${c.border}`, borderRadius: 999, background: "transparent", color: c.muted, cursor: "pointer" }}
             >
-              {ex}
+              {ex.label}
             </button>
           ))}
         </div>
@@ -137,7 +142,7 @@ function App() {
           ref={inputRef}
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder="Ihre Frage an die Praxis-Dokumente…"
+          placeholder={s.placeholder}
           style={inputStyle}
           onKeyDown={(e) => {
             if ((e.metaKey || e.ctrlKey) && e.key === "Enter") ask();
@@ -145,14 +150,14 @@ function App() {
         />
         <div style={{ display: "flex", gap: "0.6rem", marginTop: "0.6rem", alignItems: "center", flexWrap: "wrap" }}>
           <button type="button" className="rc-btn" disabled={loading || !question.trim()} onClick={() => ask()} style={{ background: c.btnBg, color: c.btnText }}>
-            {loading ? "Suche in den Dokumenten…" : "Fragen"}
+            {loading ? s.searchingButton : s.askButton}
           </button>
           {(answer || error) && (
             <button type="button" className="rc-small" onClick={reset} style={{ border: `1px solid ${c.border}`, background: "transparent", color: c.muted }}>
-              Neue Frage
+              {s.newQuestion}
             </button>
           )}
-          {!inBrain() && <span style={{ fontSize: "0.75rem", color: c.muted, fontStyle: "italic" }}>Antworten nur im Praxis-Brain verfügbar</span>}
+          {!inBrain() && <span style={{ fontSize: "0.75rem", color: c.muted, fontStyle: "italic" }}>{s.notInBrainHint}</span>}
         </div>
 
         {/* Error */}
@@ -169,7 +174,7 @@ function App() {
               <div style={{ fontSize: "0.95rem", lineHeight: 1.65, color: c.text, whiteSpace: "pre-wrap" }}>{answer.text}</div>
               {answer.sources.length > 0 && (
                 <div style={{ marginTop: "1rem", paddingTop: "0.75rem", borderTop: `1px solid ${c.border}` }}>
-                  <div style={{ fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "0.05em", color: c.muted, marginBottom: "0.4rem" }}>Quellen</div>
+                  <div style={{ fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "0.05em", color: c.muted, marginBottom: "0.4rem" }}>{s.sourcesLabel}</div>
                   <ul style={{ margin: 0, paddingLeft: "1.1rem" }}>
                     {answer.sources.map((s, i) => (
                       <li key={i} style={{ fontSize: "0.82rem", color: c.muted, marginBottom: "0.2rem" }}>{s}</li>
@@ -182,8 +187,7 @@ function App() {
         )}
 
         <p style={{ fontSize: "0.75rem", color: c.muted, marginTop: "2rem", lineHeight: 1.55 }}>
-          Antworten stammen aus den hinterlegten Praxis-Dokumenten und sind Hinweise — maßgeblich ist
-          jeweils das Originaldokument. Praxis-Wissen enthält keine Patientendaten.
+          {s.disclaimer}
         </p>
       </div>
     </div>

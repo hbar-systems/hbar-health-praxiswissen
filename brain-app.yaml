@@ -20,7 +20,7 @@
 dialect: brain-app/v1
 id: hbar-health-praxiswissen
 name: Praxis-Wissen
-version: 0.1.0
+version: 0.1.1
 description: Fragen zu den eigenen Praxis-Dokumenten — QM-Handbuch, Hygieneplan, Abläufe, interne Regelungen — mit Quellenangabe. Kein Patientendatenbezug. Antworten sind Hinweise; maßgeblich ist das hinterlegte Dokument.
 license: AGPL-3.0
 
